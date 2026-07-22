@@ -1,0 +1,46 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+*.egg-info/
+
+# Environments
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Project-specific
+data/raw/
+data/processed/
+data/clips/
+weights/*.pt
+weights/*.onnx
+!weights/.gitkeep
+runs/
+*.sqlite
+*.db
+
+# Evaluations
+evals/cache/
+evals/results/*.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Downloaded wheels (from Day 1 debugging)
+wheel-check/

@@ -1,0 +1,69 @@
+﻿# Central config. Everything tunable lives here, not scattered across modules.
+
+pipeline:
+  target_fps: 15
+  webcam_index: 0
+  frame_width: 640
+  frame_height: 480
+
+face:
+  max_num_faces: 2
+  refine_landmarks: true
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+head_pose:
+  offscreen_yaw_threshold_deg: 25
+  offscreen_pitch_threshold_deg: 20
+  rolling_window_seconds: 5
+
+gaze:
+  offscreen_gaze_threshold: 0.35
+
+objects:
+  model_path: weights/yolo26_proctor.pt
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  classes:
+    - phone
+    - paper
+    - calculator
+    - second_person
+
+open_vocab:
+  enabled: false
+  model: yolo_world_v2
+  prompts:
+    - smartwatch
+    - wireless earbud
+    - small mirror
+    - hidden note
+    - tablet
+  inference_fps: 5
+
+fusion:
+  method: rule_based
+  window_seconds: 5
+  weights:
+    gaze_offscreen: 0.30
+    head_offscreen: 0.25
+    phone: 0.35
+    paper: 0.15
+    second_person: 0.40
+  flag_threshold: 0.55
+
+vlm_reasoning:
+  enabled: false
+  provider: gemini
+  model: gemini-2.5-flash
+  max_rpm: 30
+  triggers_on: flagged_events_only
+
+review_queue:
+  db_path: data/proctor.sqlite
+  clip_dir: data/clips
+  clip_retention_days: 30
+
+logging:
+  level: INFO
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
