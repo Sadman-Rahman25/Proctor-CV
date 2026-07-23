@@ -4,7 +4,7 @@ pipeline:
   target_fps: 15
   webcam_index: 0
   frame_width: 1280
-  frame_height: 720
+  frame_height: 1020
 
 face:
   max_num_faces: 2
@@ -14,11 +14,19 @@ face:
 
 head_pose:
   offscreen_yaw_threshold_deg: 25
-  offscreen_pitch_threshold_deg: 20
+  offscreen_pitch_threshold_deg: 12
   rolling_window_seconds: 5
 
 gaze:
-  offscreen_gaze_threshold: 0.35
+  offscreen_h_threshold: 0.35    # horizontal iris displacement (normalized)
+  offscreen_v_threshold: 0.30 
+  
+attention:
+  # Weighted score = head_weight * head_offscreen + gaze_weight * gaze_offscreen
+  # Both terms are 0 or 1 (per-frame), the weighted sum is in [0, 1].
+  head_weight: 0.5
+  gaze_weight: 0.5
+  flag_threshold: 0.4             # weighted score above this = combined attention flag
 
 objects:
   model_path: weights/yolo26_proctor.pt

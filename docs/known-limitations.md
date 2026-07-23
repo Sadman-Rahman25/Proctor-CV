@@ -8,3 +8,11 @@
 
 ## To investigate on Day 10
 - Whether this failure mode disproportionately affects certain groups (e.g., students in small rooms with laptop on a desk vs. students with dedicated webcams at close range) — this could be a fairness issue, not just a technical one.
+
+## Camera angle sensitivity
+Detection thresholds are sensitive to webcam mounting angle:
+- Webcam looking up at student's face (laptop on lap, low desk): pitch angles under-read for downward gaze, making "looking at lap" harder to detect via head pose alone.
+- Webcam at eye level: pitch angles read accurately.
+- Webcam above eye level (external monitor): pitch over-reads for downward gaze, may false-flag looking at keyboard.
+
+Implication: a single fixed pitch threshold cannot serve all camera setups. Production system should either calibrate per-student (detect neutral pose at exam start) or use a wider threshold with the gaze signal as a supplement.
