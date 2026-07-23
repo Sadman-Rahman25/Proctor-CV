@@ -44,3 +44,13 @@ logs/
 
 # Downloaded wheels (from Day 1 debugging)
 wheel-check/
+
+# Additional data exclusions
+data/landmark_logs/
+data/*.parquet
+data/*.sqlite
+
+# Additional data exclusions
+data/landmark_logs/
+data/*.parquet
+data/*.sqlite

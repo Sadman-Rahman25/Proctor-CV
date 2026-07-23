@@ -3,13 +3,13 @@
 pipeline:
   target_fps: 15
   webcam_index: 0
-  frame_width: 640
-  frame_height: 480
+  frame_width: 1280
+  frame_height: 720
 
 face:
   max_num_faces: 2
   refine_landmarks: true
-  min_detection_confidence: 0.5
+  min_detection_confidence: 0.3
   min_tracking_confidence: 0.5
 
 head_pose:
