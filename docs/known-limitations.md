@@ -16,3 +16,16 @@ Detection thresholds are sensitive to webcam mounting angle:
 - Webcam above eye level (external monitor): pitch over-reads for downward gaze, may false-flag looking at keyboard.
 
 Implication: a single fixed pitch threshold cannot serve all camera setups. Production system should either calibrate per-student (detect neutral pose at exam start) or use a wider threshold with the gaze signal as a supplement.
+
+## Object detector domain mismatch
+The YOLO26 object detector was trained on classroom-scene datasets (students at desks, camera 2-4m distant). This creates a real domain shift for webcam proctoring:
+
+- **Person class fails on close-up webcam framing** (head+shoulders only). Real proctoring scenarios where the student sits ~1m from webcam produce partial-body views the model was not trained on.
+- **Phone class occasionally fires on hand-holding gestures** without an actual phone, since training positive examples heavily featured "hand holding phone" scenes.
+- **Book class works well** when book is presented cleanly, but may fail on angled/partial book views.
+
+Implications:
+- Person detection should NOT be the primary signal for "second person in frame" - MediaPipe FaceMesh multi-face detection is more reliable at webcam framing distances.
+- Phone detection is reliable when a phone is clearly visible but should NOT be treated as high-confidence for borderline detections (confidence < 0.6).
+
+v2 improvements should target webcam-distance data collection specifically.

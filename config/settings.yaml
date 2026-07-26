@@ -30,13 +30,44 @@ attention:
 
 objects:
   model_path: weights/yolo26_proctor.pt
-  confidence_threshold: 0.35
+  confidence_threshold: 0.50
   iou_threshold: 0.45
   classes:
     - phone
-    - paper
-    - calculator
-    - second_person
+    - person
+    - book
+
+# Dual-detector: COCO-pretrained fallback for domain-shift coverage
+  use_coco_fallback: true
+  coco_model_path: yolo26n.pt              # auto-downloads on first use
+  coco_confidence_threshold: 0.35          # separate threshold - COCO is more confident on real-world scenes
+  coco_class_mapping:                       # COCO class ID -> our unified class name
+    0: person
+    67: phone       # COCO's "cell phone"
+    73: book        # COCO's "book"  
+    
+     
+# YOLO-World open-vocabulary long-tail detector
+  use_world: true
+  world_model_path: yolov8s-world.pt
+  world_confidence_threshold: 0.15
+  world_prompts:
+    - smartwatch
+    - wireless earbud
+    - earpiece
+    - small mirror
+    - tablet
+    - sticky note
+    - cheat sheet
+  world_class_mapping:
+    smartwatch: smartwatch
+    wireless earbud: earbud
+    earpiece: earbud
+    small mirror: mirror
+    tablet: tablet
+    sticky note: note
+    cheat sheet: note
+
 
 open_vocab:
   enabled: false

@@ -54,3 +54,14 @@ data/*.sqlite
 data/landmark_logs/
 data/*.parquet
 data/*.sqlite
+
+# Auto-downloaded model weights (Ultralytics caches these on first run)
+yolo26n.pt
+yolo26*.pt
+yolov8*-world.pt
+weights/clip/
+weights/*.pt
+!weights/.gitkeep
+
+# But DO commit the fine-tuned proctor model card / plots
+!docs/training_v1/**

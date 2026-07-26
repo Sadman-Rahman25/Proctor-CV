@@ -21,6 +21,10 @@ KEY_LANDMARKS = {
     "left_mouth_corner": 61,
     "right_mouth_corner": 291,
     "forehead": 10,
+    "left_eye_top": 159,
+    "left_eye_bottom": 145,
+    "right_eye_top": 386,
+    "right_eye_bottom": 374,
     # Iris centers (require refine_landmarks=True at FaceMesh init)
     "left_iris_center": 468,
     "right_iris_center": 473,

@@ -146,6 +146,11 @@ class HeadPoseEstimator:
             pitch -= 180
         elif pitch < -90:
             pitch += 180
+        # Roll wraps around ±180 when facing camera. Bring to [-90, 90].
+        if roll > 90:
+            roll -= 180
+        elif roll < -90:
+            roll += 180
 
         return HeadPose(
             valid=True,
