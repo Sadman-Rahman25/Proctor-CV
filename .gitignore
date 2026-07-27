@@ -65,3 +65,8 @@ weights/*.pt
 
 # But DO commit the fine-tuned proctor model card / plots
 !docs/training_v1/**
+
+# Recording artifacts (user-specific)
+evals/clips/
+evals/cache/
+evals/results/
