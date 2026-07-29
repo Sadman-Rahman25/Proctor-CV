@@ -14,7 +14,7 @@ face:
 
 head_pose:
   offscreen_yaw_threshold_deg: 25
-  offscreen_pitch_threshold_deg: 12
+  offscreen_pitch_threshold_deg: 20
   rolling_window_seconds: 5
 
 gaze:
@@ -45,8 +45,8 @@ objects:
     0: person
     67: phone       # COCO's "cell phone"
     73: book        # COCO's "book"  
-    
-     
+
+
 # YOLO-World open-vocabulary long-tail detector
   use_world: true
   world_model_path: yolov8s-world.pt
