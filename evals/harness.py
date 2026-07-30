@@ -3,9 +3,6 @@
 Caching design:
   Cached: per-frame features Parquet (expensive - full pipeline pass)
   Re-run every time: per-event scoring (cheap - filter DataFrame by time windows)
-
-  This lets you edit clip labels and re-run evals in seconds without redoing
-  the 3.4 fps pipeline pass.
 """
 from __future__ import annotations
 
@@ -25,6 +22,7 @@ from detectors.head_pose import HeadPoseCalibrator, HeadPoseEstimator
 from detectors.objects import ObjectDetector
 from evals.schema import Clip, ClipResult
 from fusion.frame_features import EVENT_TO_SIGNAL, build_frame_features
+from fusion.rolling_score import RollingScorer, SignalWeights
 
 
 CACHE_ROOT = Path("evals/cache")
@@ -42,13 +40,13 @@ def _config_hash(settings: dict) -> str:
             k: v for k, v in settings.get("objects", {}).items()
             if k not in ("model_path", "coco_model_path", "world_model_path")
         },
+        "fusion": settings.get("fusion"),  # NEW - so fusion tuning invalidates cache
     }
     blob = json.dumps(relevant, sort_keys=True).encode()
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
 def _clip_hash(video_path: Path) -> str:
-    """Hash the file contents (first + last 1 MB is enough for identity)."""
     h = hashlib.sha256()
     size = video_path.stat().st_size
     with open(video_path, "rb") as f:
@@ -66,12 +64,12 @@ def _compute_per_frame(
     parquet_path: Path,
     verbose: bool,
 ) -> pd.DataFrame:
-    """Run the full pipeline on the clip's video and cache the per-frame features."""
     face_cfg = settings["face"]
     hp_cfg = settings["head_pose"]
     gaze_cfg = settings["gaze"]
     attn_cfg = settings["attention"]
     obj_cfg = settings["objects"]
+    fusion_cfg = settings.get("fusion", {})
 
     face_det = FaceDetector(
         max_num_faces=face_cfg["max_num_faces"],
@@ -80,9 +78,6 @@ def _compute_per_frame(
         min_tracking_confidence=face_cfg["min_tracking_confidence"],
     )
     head_est = HeadPoseEstimator()
-    # Calibrate against the first ~2 seconds of the clip.
-    # Real proctoring systems do this during a setup phase; for clip evaluation
-    # we assume the first 2 seconds of each clip are the student at rest.
     calib_samples = max(int(clip.fps * 2), 15)
     calibrator = HeadPoseCalibrator(n_samples=calib_samples)
     gaze_est = GazeEstimator(
@@ -108,6 +103,20 @@ def _compute_per_frame(
         world_confidence_threshold=obj_cfg.get("world_confidence_threshold", 0.15),
         world_prompts=obj_cfg.get("world_prompts"),
         world_class_mapping=obj_cfg.get("world_class_mapping"),
+    )
+
+    # Phase 7A: rolling-window suspicion scorer
+    scorer = RollingScorer(
+        weights=SignalWeights(
+            attention=fusion_cfg.get("weight_attention", 0.15),
+            phone=fusion_cfg.get("weight_phone", 0.35),
+            book=fusion_cfg.get("weight_book", 0.20),
+            multi_face=fusion_cfg.get("weight_multi_face", 0.20),
+            no_face=fusion_cfg.get("weight_no_face", 0.10),
+        ),
+        window_seconds=fusion_cfg.get("window_seconds", 8.0),
+        assumed_fps=clip.fps if clip.fps > 0 else 15.0,
+        flag_threshold=fusion_cfg.get("flag_threshold", 0.50),
     )
 
     cap = cv2.VideoCapture(str(clip.video_path))
@@ -153,7 +162,17 @@ def _compute_per_frame(
             objects=objects,
             head_offscreen=head_off,
         )
-        rows.append(features.to_dict())
+        window = scorer.update(features)
+        row = features.to_dict()
+        row["window_score"] = window.window_score
+        row["frame_score"] = window.frame_score
+        row["window_flagged"] = window.window_flagged
+        row["contrib_attention"] = window.contrib_attention
+        row["contrib_phone"] = window.contrib_phone
+        row["contrib_book"] = window.contrib_book
+        row["contrib_multi_face"] = window.contrib_multi_face
+        row["contrib_no_face"] = window.contrib_no_face
+        rows.append(row)
         frame_idx += 1
 
         if verbose and frame_idx % 50 == 0:
@@ -170,7 +189,6 @@ def _compute_per_frame(
 
 
 def _score_events(df: pd.DataFrame, clip: Clip) -> list[dict]:
-    """Score the labeled events against the frame features. Re-runnable cheaply."""
     per_event = []
     for evt in clip.events:
         signal_fn = EVENT_TO_SIGNAL.get(evt.type.value)
@@ -206,7 +224,6 @@ def _score_events(df: pd.DataFrame, clip: Clip) -> list[dict]:
 
 
 def _build_result(df: pd.DataFrame, clip: Clip, parquet_path: Path) -> ClipResult:
-    """Aggregate signals + score events."""
     per_event = _score_events(df, clip)
     return ClipResult(
         clip_id=clip.clip_id,
@@ -232,7 +249,6 @@ def run_clip(
     force: bool = False,
     verbose: bool = True,
 ) -> ClipResult:
-    """Run the pipeline on one clip. Uses per-frame cache; events always re-scored."""
     settings = settings or load_settings()
     cfg_hash = _config_hash(settings)
     clip_hash = _clip_hash(clip.video_path)
@@ -243,7 +259,6 @@ def run_clip(
     parquet_path = CACHE_ROOT / f"{cache_key}.parquet"
     result_path = CACHE_ROOT / f"{cache_key}.json"
 
-    # Step 1: get the per-frame DataFrame (from cache if possible)
     if not force and parquet_path.exists():
         if verbose:
             print(f"  [{clip.clip_id}] per-frame cache hit, re-scoring events")
@@ -255,7 +270,6 @@ def run_clip(
         if verbose:
             print(f"  [{clip.clip_id}] {len(df)} frames processed")
 
-    # Step 2: always re-score events against the (possibly cached) features
     result = _build_result(df, clip, parquet_path)
     result_path.write_text(json.dumps(result.to_dict(), indent=2))
     return result

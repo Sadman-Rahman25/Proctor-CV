@@ -81,15 +81,13 @@ open_vocab:
   inference_fps: 5
 
 fusion:
-  method: rule_based
-  window_seconds: 5
-  weights:
-    gaze_offscreen: 0.30
-    head_offscreen: 0.25
-    phone: 0.35
-    paper: 0.15
-    second_person: 0.40
-  flag_threshold: 0.55
+  window_seconds: 8.0
+  flag_threshold: 0.50
+  weight_attention: 0.15
+  weight_phone: 0.35
+  weight_book: 0.20
+  weight_multi_face: 0.20
+  weight_no_face: 0.10
 
 vlm_reasoning:
   enabled: false
