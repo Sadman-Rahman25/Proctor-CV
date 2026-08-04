@@ -4,7 +4,7 @@ Usage:
   python -m scripts.record_clips CLIP_ID [--duration 20] [--scenario "phone glances"]
 
 Creates:
-  evals/clips/CLIP_ID.mp4         (video file)
+  evals/clips/CLIP_ID.mp4         (H.264 video file, browser-compatible)
   evals/clips/CLIP_ID.json        (Clip metadata with empty events list; you label after)
 """
 from __future__ import annotations
@@ -46,8 +46,26 @@ def record(clip_id: str, duration_sec: int, scenario: str) -> None:
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = pipe_cfg["target_fps"]
 
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(str(video_path), fourcc, fps, (w, h))
+    # avc1 fourcc = H.264 encoding, browser-compatible when wrapped in mp4.
+    # OpenCV needs opencv-contrib-python (which you have installed) for this codec.
+    # If avc1 fails on some Windows setups, we auto-fall-back to mp4v then convert
+    # via ffmpeg after recording completes.
+    fourcc_h264 = cv2.VideoWriter_fourcc(*"avc1")
+    writer = cv2.VideoWriter(str(video_path), fourcc_h264, fps, (w, h))
+    if not writer.isOpened():
+        # Fallback path: record with mp4v, then re-encode after
+        print("avc1 codec unavailable; recording with mp4v then re-encoding to H.264 after")
+        temp_mp4v_path = CLIPS_ROOT / f"{clip_id}.mp4v.tmp"
+        writer = cv2.VideoWriter(
+            str(temp_mp4v_path),
+            cv2.VideoWriter_fourcc(*"mp4v"),
+            fps, (w, h),
+        )
+        needs_reencode = True
+        actual_write_path = temp_mp4v_path
+    else:
+        needs_reencode = False
+        actual_write_path = video_path
 
     print(f"Recording {clip_id} for {duration_sec}s at {fps} fps (window shown, press q to stop early)")
     print(f"Scenario: {scenario}")
@@ -83,6 +101,24 @@ def record(clip_id: str, duration_sec: int, scenario: str) -> None:
     writer.release()
     cv2.destroyAllWindows()
 
+    # If we recorded with mp4v fallback, re-encode via ffmpeg for browser compat.
+    if needs_reencode:
+        import subprocess
+        print("Re-encoding to H.264 via ffmpeg...")
+        result = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(actual_write_path),
+             "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+             "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an",
+             str(video_path)],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0 and video_path.exists():
+            actual_write_path.unlink()
+            print("  H.264 conversion OK")
+        else:
+            print(f"  ffmpeg failed (stderr snippet): {result.stderr[-300:]}")
+            print(f"  Keeping mp4v file at {actual_write_path}")
+
     clip = Clip(
         clip_id=clip_id,
         video_path=video_path,
@@ -90,7 +126,7 @@ def record(clip_id: str, duration_sec: int, scenario: str) -> None:
         fps=float(fps),
         frame_width=w,
         frame_height=h,
-        events=[],   # empty, you fill via label_clips.py
+        events=[],
         scenario_notes=scenario,
     )
     clip.save(meta_path)
